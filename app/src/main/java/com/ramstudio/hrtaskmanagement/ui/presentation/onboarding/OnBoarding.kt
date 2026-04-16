@@ -1,51 +1,90 @@
 package com.ramstudio.hrtaskmanagement.ui.presentation.onboarding
 
-import androidx.compose.foundation.BorderStroke
+import android.app.Activity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.captionBarPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Devices.PIXEL_4
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import com.ramstudio.hrtaskmanagement.ui.component.MeetingCard
 import com.ramstudio.hrtaskmanagement.ui.component.TaskCard
 import com.ramstudio.hrtaskmanagement.ui.theme.HRTaskManagementTheme
+import kotlinx.coroutines.launch
 
 @Composable
 fun OnBoarding(modifier: Modifier = Modifier) {
-
+    val pages = remember {
+        listOf(
+            OnboardingPageUi(
+                title = "Welcome to Workmate!",
+                description = "Make smart decisions, set clear timelines, and track every task in one place.",
+                visualContent = {
+                    StackedTaskMeetingPreview()
+                }
+            ),
+            OnboardingPageUi(
+                title = "Stay On Top of Meetings",
+                description = "See upcoming meetings and your priority tasks together so your day stays organized.",
+                visualContent = {
+                    StackedTaskMeetingPreview()
+                }
+            ),
+            OnboardingPageUi(
+                title = "Work Better Every Day",
+                description = "Move faster with a simple workflow that helps you focus on the next important action.",
+                visualContent = {
+                    StackedTaskMeetingPreview()
+                }
+            )
+        )
+    }
+    val pagerState = rememberPagerState(pageCount = { pages.size })
+    SetStatusBarColor(
+        color = MaterialTheme.colorScheme.primary,
+        darkIcons = false // karena background gelap (ungu)
+    )
     Scaffold(
-        modifier = Modifier.fillMaxSize()
-    ) {paddingValues ->
+        modifier = modifier.fillMaxSize()
+    ) { paddingValues ->
         Column(
-            modifier = modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
                 .background(
@@ -54,128 +93,232 @@ fun OnBoarding(modifier: Modifier = Modifier) {
                         0.5f to MaterialTheme.colorScheme.background,
                         1.0f to MaterialTheme.colorScheme.background
                     )
-                ),
-        ) {
-            Spacer(modifier = Modifier.height(30.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 10.dp)
-                    .height(320.dp)
-                    .padding(horizontal = 16.dp)
-            ) {
-                MeetingCard(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .scale(0.80f)
-                        .graphicsLayer {
-                            rotationZ = -6f
-                            shadowElevation = 8.dp.toPx()
-                        }
-                        .shadow(elevation = 8.dp, shape = RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.background)
                 )
-
-                TaskCard(
-                    modifier = Modifier
-                        .padding(end = 8.dp)
-                        .align(Alignment.TopStart)
-                        .scale(0.80f)
-                        .offset(x = 40.dp, y = 100.dp)
-                        .graphicsLayer {
-                            rotationZ = -6f
-                            shadowElevation = 16.dp.toPx()
-                        }
-                        .shadow(elevation = 16.dp, shape = RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.background)
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.weight(1f)
+            ) { pageIndex ->
+                OnboardingPageContent(
+                    page = pages[pageIndex],
                 )
             }
+            BottomSection(
+                pagerState = pagerState,
+                pageCount = pages.size
+            )
 
-            Spacer(modifier = Modifier.height(80.dp))
-            // ✅ Bottom Section
+        }
+    }
+}
+
+@Composable
+fun BottomSection(
+    pagerState: PagerState,
+    pageCount: Int
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val isLastPage = pagerState.currentPage == pageCount - 1
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+
+        DotsIndicator(
+            totalDots = pageCount,
+            selectedIndex = pagerState.currentPage
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Button(
+            onClick = {
+                coroutineScope.launch {
+                    if (!isLastPage) {
+                        pagerState.animateScrollToPage(
+                            pagerState.currentPage + 1
+                        )
+                    }
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(50)
+        ) {
+            Text(if (isLastPage) "Get Started" else "Next")
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+
+        OutlinedButton(
+            onClick = {
+                coroutineScope.launch {
+                    pagerState.animateScrollToPage(pageCount - 1)
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(56.dp),
+            shape = RoundedCornerShape(50)
+        ) {
+            Text(if (isLastPage) "Back to Start" else "Skip")
+        }
+    }
+}
+
+@Composable
+private fun OnboardingPageContent(
+    page: OnboardingPageUi,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            page.visualContent(this)
+        }
+        Spacer(Modifier.height(80.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp),
+                    .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Welcome to Workmate!",
+                    text = page.title,
                     style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Text(
-                    text = "Make Smart Decisions! Set clear timelines for projects and celebrate your achievements!",
+                    text = page.description,
                     style = MaterialTheme.typography.bodyMedium,
                     textAlign = TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f)
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.6f),
+                    lineHeight = 22.sp
                 )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // ✅ Dot Indicator
-                DotsIndicator(totalDots = 3, selectedIndex = 0)
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // ✅ Next Button
-                Button(
-                    onClick = {},
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary
-                    )
-                ) {
-                    Text("Next", style = MaterialTheme.typography.labelLarge)
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // ✅ Skip Button (outlined)
-                OutlinedButton(
-                    onClick = {},
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp),
-                    shape = RoundedCornerShape(50),
-                    border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                ) {
-                    Text(
-                        "Skip",
-                        color = MaterialTheme.colorScheme.primary,
-                        style = MaterialTheme.typography.labelLarge
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(32.dp))
             }
+
         }
     }
 }
 
+@Composable
+private fun StackedTaskMeetingPreview(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .scale(0.8f)
+                .graphicsLayer {
+                    rotationZ = -7f
+                }
+        ) {
+            MeetingCard()
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .offset(x = 30.dp, y = 70.dp)
+                .scale(0.8f)
+                .graphicsLayer {
+                    rotationZ = -7f
+                }
+        ) {
+            TaskCard()
+        }
+    }
+}
 
 @Composable
-fun DotsIndicator(totalDots: Int, selectedIndex: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+private fun DotsIndicator(totalDots: Int, selectedIndex: Int) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
         repeat(totalDots) { index ->
             Box(
                 modifier = Modifier
                     .height(8.dp)
-                    .width(if (index == selectedIndex) 24.dp else 8.dp) // Dot aktif lebih panjang
+                    .width(if (index == selectedIndex) 24.dp else 8.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
-                        if (index == selectedIndex)
+                        if (index == selectedIndex) {
                             MaterialTheme.colorScheme.primary
-                        else
+                        } else {
                             MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)
+                        }
                     )
             )
+        }
+    }
+}
+
+private data class OnboardingPageUi(
+    val title: String,
+    val description: String,
+    val visualContent: @Composable BoxScope.() -> Unit
+)
+
+
+//Ini untuk full
+//@Composable
+//fun SetSystemBarColor(
+//    color: Color,
+//    darkIcons: Boolean
+//) {
+//    val view = LocalView.current
+//
+//    SideEffect {
+//        val window = (view.context as Activity).window
+//        window.navigationBarColor = color.toArgb()
+//        window.statusBarColor = color.toArgb()
+//
+//        WindowCompat.getInsetsController(window, view).apply {
+//            isAppearanceLightNavigationBars = darkIcons
+//            isAppearanceLightStatusBars = darkIcons
+//        }
+//    }
+//}
+
+@Composable
+fun SetStatusBarColor(
+    color: Color,
+    darkIcons: Boolean
+) {
+    val view = LocalView.current
+
+    SideEffect {
+        val window = (view.context as Activity).window
+
+        // ✅ hanya status bar
+        window.statusBarColor = color.toArgb()
+
+        WindowCompat.getInsetsController(window, view).apply {
+            isAppearanceLightStatusBars = darkIcons
         }
     }
 }
